@@ -1,0 +1,4 @@
+*.bak-*
+*.log
+*.tmp
+recovery-journal*.json
