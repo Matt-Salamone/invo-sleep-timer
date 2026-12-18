@@ -523,6 +523,89 @@ function Get-LegacyStateDiagnostics {
     return $findings.ToArray()
 }
 
+function Show-DelayMinutesDialog {
+    param(
+        [int]$DefaultMinutes = 60,
+        [int]$MaxMinutes = 525600
+    )
+
+    Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -AssemblyName System.Drawing
+
+    $form = New-Object System.Windows.Forms.Form
+    $form.Text = 'Sleep Timer'
+    $form.Size = New-Object System.Drawing.Size(320, 155)
+    $form.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::FixedDialog
+    $form.MaximizeBox = $false
+    $form.MinimizeBox = $false
+    $form.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
+    $form.TopMost = $true
+
+    $label = New-Object System.Windows.Forms.Label
+    $label.Text = 'Minutes until sleep:'
+    $label.AutoSize = $true
+    $label.Location = New-Object System.Drawing.Point(16, 18)
+    $form.Controls.Add($label)
+
+    $textBox = New-Object System.Windows.Forms.TextBox
+    $textBox.Text = "$DefaultMinutes"
+    $textBox.Size = New-Object System.Drawing.Size(270, 24)
+    $textBox.Location = New-Object System.Drawing.Point(16, 42)
+    $form.Controls.Add($textBox)
+
+    $okButton = New-Object System.Windows.Forms.Button
+    $okButton.Text = 'OK'
+    $okButton.Size = New-Object System.Drawing.Size(85, 28)
+    $okButton.Location = New-Object System.Drawing.Point(110, 78)
+    $form.Controls.Add($okButton)
+
+    $cancelButton = New-Object System.Windows.Forms.Button
+    $cancelButton.Text = 'Cancel'
+    $cancelButton.Size = New-Object System.Drawing.Size(85, 28)
+    $cancelButton.Location = New-Object System.Drawing.Point(201, 78)
+    $cancelButton.DialogResult = [System.Windows.Forms.DialogResult]::Cancel
+    $form.Controls.Add($cancelButton)
+
+    $form.AcceptButton = $okButton
+    $form.CancelButton = $cancelButton
+
+    $script:parsedMinutes = $null
+    $okButton.Add_Click({
+        $parsed = 0
+        if ([int]::TryParse($textBox.Text.Trim(), [ref]$parsed) -and $parsed -ge 0 -and $parsed -le $MaxMinutes) {
+            $script:parsedMinutes = $parsed
+            $form.DialogResult = [System.Windows.Forms.DialogResult]::OK
+            $form.Close()
+        }
+        else {
+            [System.Windows.Forms.MessageBox]::Show(
+                "Please enter a whole number of minutes between 0 and $MaxMinutes.",
+                'Invalid Input',
+                [System.Windows.Forms.MessageBoxButtons]::OK,
+                [System.Windows.Forms.MessageBoxIcon]::Warning) | Out-Null
+            $textBox.Focus()
+            $textBox.SelectAll()
+        }
+    })
+
+    $form.Add_Shown({
+        $form.Activate()
+        $textBox.Focus()
+        $textBox.SelectAll()
+    })
+
+    try {
+        $result = $form.ShowDialog()
+        if ($result -eq [System.Windows.Forms.DialogResult]::OK) {
+            return $script:parsedMinutes
+        }
+        return $null
+    }
+    finally {
+        $form.Dispose()
+    }
+}
+
 function Invoke-LogRetention {
     param(
         [Parameter(Mandatory = $true)][string]$LogsDir,

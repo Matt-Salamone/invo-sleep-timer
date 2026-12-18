@@ -82,6 +82,27 @@ if ($PSBoundParameters.ContainsKey('DelayMinutes') -and $PSBoundParameters.Conta
     throw "Specify either -DelayMinutes or -DelaySeconds, not both."
 }
 
+$promptForMinutes = (-not $PSBoundParameters.ContainsKey('DelayMinutes')) -and
+                    (-not $PSBoundParameters.ContainsKey('DelaySeconds')) -and
+                    (-not $DryRun) -and
+                    (-not $MonitorOnly) -and
+                    (-not $RestoreOnly) -and
+                    (-not $Cancel) -and
+                    (-not $InternalWatchdog)
+
+if ($promptForMinutes) {
+    if ([System.Threading.Thread]::CurrentThread.ApartmentState -ne [System.Threading.ApartmentState]::STA) {
+        throw "Sleep-In-One-Hour requires a Single-Threaded Apartment (STA) PowerShell host."
+    }
+    $chosenMinutes = Show-DelayMinutesDialog -DefaultMinutes $DelayMinutes -MaxMinutes 525600
+    if ($null -eq $chosenMinutes) {
+        Write-Host "Cancelled by user."
+        exit 0
+    }
+    $DelayMinutes = $chosenMinutes
+    $PSBoundParameters['DelayMinutes'] = $chosenMinutes
+}
+
 $EffectiveDelaySeconds = if ($PSBoundParameters.ContainsKey('DelaySeconds')) {
     $DelaySeconds
 }
